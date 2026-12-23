@@ -1,7 +1,7 @@
 local Http = game:GetService("HttpService")
 local History = game:GetService("ChangeHistoryService")
 
-local URL, TOKEN = "https://f2b58126212d3d.app.lhr.life", "Noname"
+local URL, TOKEN = "https://greensboro-eddie-oliver-bits.trycloudflare.com", "Noname"
 local button = plugin:CreateToolbar("My MCP"):CreateButton("Connect", "เชื่อมกับ Gemini", "")
 local on = false
 
