@@ -1,7 +1,7 @@
 local Http = game:GetService("HttpService")
 local History = game:GetService("ChangeHistoryService")
 
-local URL, TOKEN = "https://afraid-kids-punch-2rfx.loca.lt", "Noname"
+local URL, TOKEN = "https://f2b58126212d3d.app.lhr.life", "Noname"
 local button = plugin:CreateToolbar("My MCP"):CreateButton("Connect", "เชื่อมกับ Gemini", "")
 local on = false
 
