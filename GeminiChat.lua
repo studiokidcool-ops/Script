@@ -1,34 +1,65 @@
 local Http = game:GetService("HttpService")
-local TOKEN = "Noname"
+local History = game:GetService("ChangeHistoryService")
 
-local button = plugin:CreateToolbar("Gemini"):CreateButton("Ask", "ถาม Gemini", "")
-local gui = plugin:CreateDockWidgetPluginGui("GeminiChat",
-	DockWidgetPluginGuiInfo.new(Enum.InitialDockState.Right, false, false, 320, 400, 250, 250))
-gui.Title = "Gemini"
+local URL, TOKEN = "http://127.0.0.1:8900", "Noname"
+local button = plugin:CreateToolbar("My MCP"):CreateButton("Connect", "เชื่อมกับ Gemini", "")
+local on = false
 
-local function make(class, y, h, text)
-	local o = Instance.new(class)
-	o.Position, o.Size = UDim2.new(0, 0, y, 0), UDim2.new(1, 0, h, 0)
-	o.Text, o.TextWrapped, o.TextSize = text, true, 16
-	o.Parent = gui
-	return o
+local function run(tool, a)
+	if tool == "create_part" then
+		local parent = workspace
+		if a.folder then
+			parent = workspace:FindFirstChild(a.folder)
+			if not parent then
+				parent = Instance.new("Folder")
+				parent.Name = a.folder
+				parent.Parent = workspace
+			end
+		end
+		local p = Instance.new("Part")
+		p.Name, p.Anchored = a.name, true
+		p.Shape = Enum.PartType[a.shape or "Block"]
+		p.Size = Vector3.new(a.sx, a.sy, a.sz)
+		p.Position = Vector3.new(a.x, a.y, a.z)
+		-- ทรงกระบอกของ Roblox นอนตามแกน X จึงต้องตั้งขึ้น
+		if a.shape == "Cylinder" then
+			p.Size = Vector3.new(a.sy, a.sx, a.sz)
+			p.Orientation = Vector3.new(0, 0, 90)
+		end
+		p.Color = Color3.fromRGB(a.r or 160, a.g or 160, a.b or 160)
+		p.Parent = parent
+		return "created " .. a.name
+	elseif tool == "create_script" then
+		local s = Instance.new("Script")
+		s.Name, s.Source = a.name, a.source
+		s.Parent = game:GetService("ServerScriptService")
+		return "created script " .. a.name
+	end
+	return "ERROR: unknown tool"
 end
 
-local input = make("TextBox", 0, 0.25, "")
-input.PlaceholderText, input.ClearTextOnFocus, input.MultiLine = "พิมพ์คำถาม", false, true
-local send = make("TextButton", 0.25, 0.1, "ส่ง")
-local output = make("TextBox", 0.35, 0.65, "")
-output.TextEditable, output.ClearTextOnFocus = false, false
-output.TextYAlignment = Enum.TextYAlignment.Top
+local function loop()
+	while on do
+		local ok, res = pcall(Http.RequestAsync, Http, {Url = URL, Headers = {["X-Token"] = TOKEN}})
+		if ok and res.Success then
+			local job = Http:JSONDecode(res.Body)
+			if job.id then
+				local done, result = pcall(run, job.tool, job.args)
+				History:SetWaypoint("MyMCP " .. job.tool)
+				pcall(Http.RequestAsync, Http, {
+					Url = URL, Method = "POST",
+					Headers = {["X-Token"] = TOKEN, ["Content-Type"] = "application/json"},
+					Body = Http:JSONEncode({id = job.id, result = done and result or ("ERROR: " .. tostring(result))}),
+				})
+			end
+		end
+		task.wait(0.2)
+	end
+end
 
-button.Click:Connect(function() gui.Enabled = not gui.Enabled end)
-
-send.Activated:Connect(function()
-	output.Text = "กำลังคิด..."
-	local ok, res = pcall(Http.RequestAsync, Http, {
-		Url = "http://127.0.0.1:8899", Method = "POST",
-		Headers = {["X-Token"] = TOKEN, ["Content-Type"] = "text/plain"},
-		Body = input.Text,
-	})
-	output.Text = ok and res.Body or tostring(res)
+button.Click:Connect(function()
+	on = not on
+	button:SetActive(on)
+	print(on and "MyMCP: เปิด" or "MyMCP: ปิด")
+	if on then task.spawn(loop) end
 end)
