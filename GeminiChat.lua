@@ -5,8 +5,42 @@ local URL, TOKEN = "http://127.0.0.1:8900", "Noname"
 local button = plugin:CreateToolbar("My MCP"):CreateButton("Connect", "เชื่อมกับ Gemini", "")
 local on = false
 
+local function find(path)
+	local obj = game
+	for name in string.gmatch(path, "[^%.]+") do
+		if obj ~= game or name ~= "game" then
+			obj = obj:FindFirstChild(name)
+			if not obj then error("not found: " .. path) end
+		end
+	end
+	return obj
+end
+
+local function describe(o)
+	local t = o.Name .. " [" .. o.ClassName .. "]"
+	if o:IsA("BasePart") then
+		t ..= " pos=(" .. tostring(o.Position) .. ") size=(" .. tostring(o.Size) .. ") color=#" .. o.Color:ToHex()
+	elseif #o:GetChildren() > 0 then
+		t ..= " children=" .. #o:GetChildren()
+	end
+	return t
+end
+
 local function run(tool, a)
-	if tool == "create_part" then
+	if tool == "list_map" then
+		local lines = {}
+		local children = find(a.path or "Workspace"):GetChildren()
+		for i, child in children do
+			if i > 200 then
+				table.insert(lines, "... and " .. (#children - 200) .. " more")
+				break
+			end
+			table.insert(lines, describe(child))
+		end
+		return #lines > 0 and table.concat(lines, "\n") or "empty"
+	elseif tool == "read_script" then
+		return find(a.path).Source
+	elseif tool == "create_part" then
 		local parent = workspace
 		if a.folder then
 			parent = workspace:FindFirstChild(a.folder)
