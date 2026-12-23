@@ -1,7 +1,7 @@
 local Http = game:GetService("HttpService")
 local History = game:GetService("ChangeHistoryService")
 
-local URL, TOKEN = "https://marsh-alignment-marvel-initially.trycloudflare.com", "Noname"
+local URL, TOKEN = "http://127.0.0.1:8900", "Noname"
 local button = plugin:CreateToolbar("My MCP"):CreateButton("Connect", "เชื่อมกับ Gemini", "")
 local on = false
 
