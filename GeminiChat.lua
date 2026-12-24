@@ -1,9 +1,21 @@
 local Http = game:GetService("HttpService")
 local History = game:GetService("ChangeHistoryService")
+local LogService = game:GetService("LogService")
+local Selection = game:GetService("Selection")
+local Lighting = game:GetService("Lighting")
 
 local URL, TOKEN = "https://greensboro-eddie-oliver-bits.trycloudflare.com", "Noname"
 local button = plugin:CreateToolbar("My MCP"):CreateButton("Connect", "เชื่อมกับ Gemini", "")
 local on = false
+
+-- ดัก Log จาก LogService สำหรับเครื่องมือ get_logs
+local recentLogs = {}
+LogService.MessageOut:Connect(function(msg, msgType)
+	table.insert(recentLogs, "[" .. os.date("%H:%M:%S") .. " " .. msgType.Name .. "] " .. tostring(msg))
+	if #recentLogs > 100 then
+		table.remove(recentLogs, 1)
+	end
+end)
 
 local R6_PARENTS = {
 	Torso = "HumanoidRootPart",
@@ -15,10 +27,24 @@ local R6_PARENTS = {
 }
 
 local function find(path)
+	if not path or path == "" then return workspace end
 	local obj = game
 	for name in string.gmatch(path, "[^%.]+") do
 		if obj ~= game or name ~= "game" then
-			obj = obj:FindFirstChild(name)
+			if obj == game then
+				if name == "Workspace" or name == "workspace" then
+					obj = workspace
+				else
+					local ok, svc = pcall(function() return game:GetService(name) end)
+					if ok and svc then
+						obj = svc
+					else
+						obj = obj:FindFirstChild(name)
+					end
+				end
+			else
+				obj = obj:FindFirstChild(name)
+			end
 			if not obj then error("not found: " .. path) end
 		end
 	end
@@ -218,11 +244,14 @@ local function undo()
 end
 
 local function run(tool, a)
+	a = a or {}
 	local changes = tool == "run_luau" or tool == "create_script"
 		or tool == "create_model" or tool == "create_animation"
+		or tool == "create_instance" or tool == "set_lighting"
 		or (tool == "create_part" and lastTool ~= "create_part")
 	if changes then backup() end
 	lastTool = tool
+
 	if tool == "undo" then
 		return undo()
 	elseif tool == "run_luau" then
@@ -271,7 +300,90 @@ local function run(tool, a)
 		s.Name, s.Source = a.name, a.source
 		s.Parent = game:GetService("ServerScriptService")
 		return "created script " .. a.name
+
+	-- เครื่องมือ Diagnostic & Roblox Studio ใหม่
+	elseif tool == "get_logs" then
+		local limit = a.limit or 50
+		local startIdx = math.max(1, #recentLogs - limit + 1)
+		local out = {}
+		for i = startIdx, #recentLogs do
+			table.insert(out, recentLogs[i])
+		end
+		if a.clear then
+			recentLogs = {}
+		end
+		return #out > 0 and table.concat(out, "\n") or "(no logs)"
+
+	elseif tool == "get_selection" then
+		local sel = Selection:Get()
+		if #sel == 0 then return "(nothing selected)" end
+		local out = {}
+		for _, obj in ipairs(sel) do
+			table.insert(out, obj:GetFullName() .. " [" .. obj.ClassName .. "]")
+		end
+		return table.concat(out, "\n")
+
+	elseif tool == "select_objects" then
+		local targets = {}
+		for _, p in ipairs(a.paths or {}) do
+			local ok, obj = pcall(find, p)
+			if ok and obj then
+				table.insert(targets, obj)
+			end
+		end
+		Selection:Set(targets)
+		return "Selected " .. #targets .. " object(s)"
+
+	elseif tool == "focus_camera" then
+		local cam = workspace.CurrentCamera
+		if not cam then return "ERROR: No CurrentCamera" end
+		local targetPos
+		if a.path and a.path ~= "" then
+			local obj = find(a.path)
+			if obj:IsA("BasePart") then
+				targetPos = obj.Position
+			elseif obj:IsA("Model") then
+				targetPos = obj:GetPivot().Position
+			else
+				return "ERROR: Object has no 3D position"
+			end
+		elseif a.x and a.y and a.z then
+			targetPos = Vector3.new(a.x, a.y, a.z)
+		else
+			return "ERROR: Provide path or x, y, z"
+		end
+		local dist = a.distance or 20
+		local camPos = targetPos + Vector3.new(dist * 0.7, dist * 0.5, dist * 0.7)
+		cam.CFrame = CFrame.lookAt(camPos, targetPos)
+		return string.format("Camera focused on (%.1f, %.1f, %.1f)", targetPos.X, targetPos.Y, targetPos.Z)
+
+	elseif tool == "create_instance" then
+		local parent = find(a.parent or "Workspace")
+		local inst = Instance.new(a.class_name)
+		inst.Name = a.name
+		inst.Parent = parent
+		return "Created " .. inst:GetFullName() .. " [" .. inst.ClassName .. "]"
+
+	elseif tool == "set_lighting" then
+		if a.clock_time ~= nil then Lighting.ClockTime = a.clock_time end
+		if a.brightness ~= nil then Lighting.Brightness = a.brightness end
+		if a.fog_end ~= nil then Lighting.FogEnd = a.fog_end end
+		if a.ambient_r ~= nil and a.ambient_g ~= nil and a.ambient_b ~= nil then
+			Lighting.Ambient = Color3.fromRGB(a.ambient_r, a.ambient_g, a.ambient_b)
+		end
+		return string.format("Lighting updated (ClockTime=%.1f, Brightness=%.1f)", Lighting.ClockTime, Lighting.Brightness)
+
+	elseif tool == "raycast_view" then
+		local cam = workspace.CurrentCamera
+		if not cam then return "ERROR: No CurrentCamera" end
+		local dist = a.distance or 200
+		local result = workspace:Raycast(cam.CFrame.Position, cam.CFrame.LookVector * dist)
+		if not result then return "Nothing hit within " .. dist .. " studs" end
+		return string.format("Hit: %s [%s] at distance %.1f studs, pos (%.1f, %.1f, %.1f)",
+			result.Instance:GetFullName(), result.Instance.ClassName, result.Distance,
+			result.Position.X, result.Position.Y, result.Position.Z)
 	end
+
 	return "ERROR: unknown tool"
 end
 
