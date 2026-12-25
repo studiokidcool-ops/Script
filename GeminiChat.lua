@@ -4,7 +4,7 @@ local LogService = game:GetService("LogService")
 local Selection = game:GetService("Selection")
 local Lighting = game:GetService("Lighting")
 
-local URL, TOKEN = "https://greensboro-eddie-oliver-bits.trycloudflare.com", "Noname"
+local URL, TOKEN = "https://health-take-stream-currently.trycloudflare.com", "Noname"
 local button = plugin:CreateToolbar("My MCP"):CreateButton("Connect", "เชื่อมกับ Gemini", "")
 local on = false
 
