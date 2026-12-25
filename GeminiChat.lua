@@ -3,6 +3,7 @@ local History = game:GetService("ChangeHistoryService")
 local LogService = game:GetService("LogService")
 local Selection = game:GetService("Selection")
 local Lighting = game:GetService("Lighting")
+local RunService = game:GetService("RunService")
 
 local URL, TOKEN = "https://health-take-stream-currently.trycloudflare.com", "Noname"
 local button = plugin:CreateToolbar("My MCP"):CreateButton("Connect", "เชื่อมกับ Gemini", "")
@@ -301,7 +302,7 @@ local function run(tool, a)
 		s.Parent = game:GetService("ServerScriptService")
 		return "created script " .. a.name
 
-	-- เครื่องมือ Diagnostic & Roblox Studio ใหม่
+	-- เครื่องมือ Diagnostic & Roblox Studio
 	elseif tool == "get_logs" then
 		local limit = a.limit or 50
 		local startIdx = math.max(1, #recentLogs - limit + 1)
@@ -382,6 +383,19 @@ local function run(tool, a)
 		return string.format("Hit: %s [%s] at distance %.1f studs, pos (%.1f, %.1f, %.1f)",
 			result.Instance:GetFullName(), result.Instance.ClassName, result.Distance,
 			result.Position.X, result.Position.Y, result.Position.Z)
+
+	elseif tool == "get_studio_state" then
+		local mode = RunService:IsRunning() and (RunService:IsClient() and "Play (Client)" or "Play (Server)") or "Edit"
+		local cam = workspace.CurrentCamera
+		local camPos = cam and string.format("(%.1f, %.1f, %.1f)", cam.CFrame.Position.X, cam.CFrame.Position.Y, cam.CFrame.Position.Z) or "nil"
+		local partCount = 0
+		for _, v in ipairs(workspace:GetDescendants()) do
+			if v:IsA("BasePart") then partCount += 1 end
+		end
+		local previewFolder = workspace:FindFirstChild("_MCPPreview")
+		local previewCount = previewFolder and #previewFolder:GetChildren() or 0
+		return string.format("Mode: %s | Workspace Parts: %d | Camera: %s | _MCPPreview items: %d",
+			mode, partCount, camPos, previewCount)
 	end
 
 	return "ERROR: unknown tool"
